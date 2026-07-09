@@ -199,7 +199,7 @@ function startNewChat() {
     welcomeContainer.style.display = 'flex';
     
     // Reset inputs
-    modelSelect.value = 'gemini-3.5-flash';
+    modelSelect.value = 'gemini-2.5-flash';
     topCountSelect.value = '5';
     chatTextarea.value = '';
     handleTextareaInput();
@@ -216,7 +216,7 @@ function loadChat(id) {
     localStorage.setItem('chat_cdt_active_id', id);
     
     // Set UI configuration
-    modelSelect.value = chat.model || 'gemini-3.5-flash';
+    modelSelect.value = chat.model || 'gemini-2.5-flash';
     topCountSelect.value = chat.topCount || '5';
     
     // Header
@@ -251,8 +251,26 @@ function deleteChat(id) {
     }
 }
 
+// Web search helper using public Wikipedia API (CORS enabled, keyless)
+async function fetchSearchInformation(query) {
+    try {
+        const url = `https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&format=json&origin=*`;
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.query && data.query.search && data.query.search.length > 0) {
+            return data.query.search.map(item => ({
+                title: item.title,
+                snippet: item.snippet.replace(/<\/?[^>]+(>|$)/g, "") // remove HTML markup tags from snippet
+            }));
+        }
+    } catch (e) {
+        console.error("Error fetching web search results:", e);
+    }
+    return null;
+}
+
 // Messaging Operations
-function sendMessage() {
+async function sendMessage() {
     const text = chatTextarea.value.trim();
     if (!text) return;
     
@@ -301,11 +319,25 @@ function sendMessage() {
     // Trigger simulated bot reply
     showTyping(true);
     
-    // Dynamic delay simulating computation time of model
+    const startTime = Date.now();
+    
+    // Check if we need to search the web (e.g. not one of the pre-defined template keywords)
+    const repliesDatabaseKeywords = ["gimnasio", "gym", "ejercicio", "pesas", "entrenar", "redes", "tiktok", "instagram", "fotos", "celular", "filtro", "influencer", "comida", "restaurant", "comer", "café", "starbucks", "pretencioso"];
+    const needsSearch = !repliesDatabaseKeywords.some(k => text.toLowerCase().includes(k));
+    
+    let searchResults = null;
+    if (needsSearch) {
+        searchResults = await fetchSearchInformation(text);
+    }
+    
+    // Calculate remaining delay to ensure typing indicator shows naturally
+    const elapsedTime = Date.now() - startTime;
     const delay = Math.max(1500, Math.min(3000, text.length * 15));
+    const remainingDelay = Math.max(0, delay - elapsedTime);
+    
     setTimeout(() => {
         showTyping(false);
-        const botReply = generateBananeroReply(text, chat.topCount);
+        const botReply = generateBananeroReply(text, chat.topCount, searchResults);
         
         const botMessage = {
             role: 'assistant',
@@ -320,7 +352,7 @@ function sendMessage() {
         
         appendMessageUI('assistant', botReply.text, botMessage.timestamp, botReply.metrics);
         scrollToBottom();
-    }, delay);
+    }, remainingDelay);
 }
 
 function showTyping(show) {
@@ -522,7 +554,7 @@ function showCDCalculatorModal(metric) {
 
 // 🍌 SIMULATED BANANERO AI RESPONSE GENERATOR ENGINE 🍌
 // This offline generator implements full Bananero personality, vocabulary terms, templates, and calculates CDTermómetro scores!
-function generateBananeroReply(prompt, topCount) {
+function generateBananeroReply(prompt, topCount, searchResults) {
     const topic = prompt.trim();
     
     // List of template variations depending on keywords
@@ -629,9 +661,24 @@ function generateBananeroReply(prompt, topCount) {
     ];
     
     // Generic generator if no keyword matches, customized with the user's prompt topic
+    const randomIntros = [
+        `¡Opa, peloconcha! Acá te armé este Top CDT sobre **"${topic}"** que está más cargado que japi de trabuco en primavera:`,
+        `¡SAAAAPPEEE guachín! Te escuché clarito y te armé este listado sobre **"${topic}"** bien jugado, con todo el humor Clase B que tu OGT necesita:`,
+        `¡Qué hacés, soplavela! Mirá lo que me pedís, sos una soplavela de manual. Acá te va este Top sobre **"${topic}"** al hueso y sin filtro:`,
+        `¡Llegó el bigote de la comedia, shinwenwensha! Agarrate las bolas porque este Top sobre **"${topic}"** se viene con toda la poronga del humor irreverente:`,
+        `¡BDBBRRRBBBRRR! Tremendo tema me tiraste, pelado. Acá te dejo una masterclass de CDT sobre **"${topic}"** nivel internacional:`
+    ];
+    
+    const randomOutros = [
+        `Si te sentiste identificado con alguno, más bien viejitaaaa, hacete ver por un especialista. ¡SAAAAPPEEE!`,
+        `¿Es este el fin del hombre araña acaso? No sé, pero de lo que estoy seguro es que sos el CEO del trolazo. ¡Chau, soplavela!`,
+        `Si no te reíste con esto, debés tener las bolas llenas de chele. ¡Mandame otro tema y seguimos garchar con el humor!`,
+        `¡Te cagué! Si pensaste que esto zafaba, estás más perdido que GPS de submarino. ¡Nos vemos, lokita!`
+    ];
+    
     const defaultTitle = `Tops Cosas De Trolazo sobre ${topic.slice(0, 30)}... 🍌`;
-    const defaultIntro = `¡SAAAAPPEEE SHINWENWENSHA! Me pediste un Top sobre **"${topic}"**. Como soy el lechero de la comedia, te armé este Top CDT al hueso, sin anestesia ni filtro de gordo cornudo:`;
-    const defaultOutro = `Si te sentiste identificado, más bien viejitaaaa, hacete ver ese OGT. ¿Querés que sigamos garchando con la comedia? Pedime otro tema, soplavela!`;
+    const defaultIntro = randomIntros[Math.floor(Math.random() * randomIntros.length)];
+    const defaultOutro = randomOutros[Math.floor(Math.random() * randomOutros.length)];
     
     const genericItemsPool = [
         {
@@ -700,6 +747,48 @@ function generateBananeroReply(prompt, topCount) {
         replyIntro = template.intro;
         replyOutro = template.outro;
         itemsToUse = [...template.items];
+    } else if (searchResults && searchResults.length > 0) {
+        // Build items dynamically from Wikipedia search results!
+        replyTitle = `Tops Cosas De Trolazo sobre ${topic.slice(0, 30)} (Investigación Web) 🌐🧪`;
+        
+        const customItems = searchResults.map((result, idx) => {
+            const title = result.title;
+            const snippet = result.snippet || "...";
+            
+            const descTemplates = [
+                `Wikipedia dice que es "${snippet}"... pero la verdad es que investigarlo ya es de todo un put1to sediento de likes y atención. Más bien viejitaaaa.`,
+                `¡¿En serio te gusta ${title}?! Mirá que sos un shinwenwensha. Según internet: "${snippet}". Pero para mí que querés que te dejen cicatrices en el OGT.`,
+                `¿${title}? ¡Llegó el lechero! Se nota que te la pasás haciendo la tuerta con esto. Encontramos que "${snippet}". Sos un gordo cornudo de manual.`,
+                `¡BDBBRRRBBBRRR! Encontramos en la red que "${snippet}". Todo muy lindo, pero hacerle un top a esto grita CDT por todos lados.`,
+                `Según Wikipedia es "${snippet}"... ¡¿Qué te pasa, soplavela intelectualoide?! Dejá de leer giladas y comete un choripán.`
+            ];
+            
+            const quoteTemplates = [
+                `Es que esto es fundamental para el lore de ${title}.`,
+                `Dejame leer el artículo completo sobre ${title}.`,
+                `Wikipedia es una fuente confiable, bro.`,
+                `Es de nivel cultural e informativo.`
+            ];
+            
+            const quoteSuffixes = [
+                `¡Lore las bolas, soplavela!`,
+                `¡Leéte esta zona, jeropa!`,
+                `¡Confiable es el OGT de tu hermana, te cagué!`,
+                `¡Nivel internacional de tragachele!`
+            ];
+            
+            const desc = descTemplates[idx % descTemplates.length];
+            const qIdx = idx % quoteTemplates.length;
+            const quote = `${quoteTemplates[qIdx]}" - ${quoteSuffixes[qIdx]}`;
+            
+            return {
+                title: `${title}`,
+                desc: desc,
+                quote: quote
+            };
+        });
+        
+        itemsToUse = customItems;
     } else {
         // Shuffle and pick items from generic pool
         const shuffled = genericItemsPool.sort(() => 0.5 - Math.random());

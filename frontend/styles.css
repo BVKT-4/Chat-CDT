@@ -729,10 +729,11 @@ html[data-theme="dark"] .cdt-quote {
     background-color: var(--input-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius-lg);
-    padding: 8px 8px 8px 18px;
+    padding: 8px 12px;
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: 8px;
     transition: var(--transition-smooth);
 }
 
@@ -742,7 +743,8 @@ html[data-theme="dark"] .cdt-quote {
 }
 
 #chat-textarea {
-    flex: 1;
+    flex: 1 1 100%;
+    min-width: 0;
     background: transparent;
     border: none;
     outline: none;
@@ -751,8 +753,59 @@ html[data-theme="dark"] .cdt-quote {
     font-size: 0.95rem;
     resize: none;
     line-height: 1.5;
-    padding: 8px 0;
+    padding: 8px 4px;
     max-height: 120px;
+}
+
+.chat-input-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: 100%;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.pill-select select {
+    border-radius: 20px;
+    background-color: var(--border-color);
+    border: 1px solid transparent;
+    padding: 6px 28px 6px 12px;
+    font-size: 0.8rem;
+    height: 34px;
+    max-width: 145px;
+    color: var(--text-secondary);
+    transition: var(--transition-smooth);
+    background-position: right 8px center;
+}
+
+.pill-select select:hover {
+    color: var(--text-primary);
+    border-color: var(--text-muted);
+}
+
+.pill-select select:focus {
+    border-color: var(--accent-color);
+    outline: none;
+}
+
+@media (min-width: 768px) {
+    .chat-input-container {
+        flex-wrap: nowrap;
+        padding: 8px 8px 8px 18px;
+        gap: 12px;
+        align-items: center;
+    }
+
+    #chat-textarea {
+        flex: 1;
+        padding: 8px 0;
+    }
+
+    .chat-input-actions {
+        width: auto;
+        padding-top: 0;
+    }
 }
 
 #chat-textarea::placeholder {
